@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mentor–Mentee Allocation</title>
+  <style>
+    :root { --accent:#2b6cb0; --muted:#666; --card:#fff; --bg:#f4f7fb; }
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); margin:0; padding:20px; color:#222; }
+    .container { max-width:1100px; margin:0 auto; }
+    header { display:flex; gap:16px; align-items:center; margin-bottom:18px; }
+    h1 { margin:0; font-size:20px; color:var(--accent); }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+    .card { background:var(--card); border-radius:10px; padding:14px; box-shadow:0 6px 18px rgba(17,24,39,0.06); }
+    form { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    input[type="text"], input[type="email"], input[type="number"], select { padding:8px 10px; border-radius:6px; border:1px solid #ddd; min-width:180px; }
+    button { background:var(--accent); color:#fff; border:0; padding:8px 12px; border-radius:8px; cursor:pointer; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+    th, td { text-align:left; padding:8px 6px; border-bottom:1px solid #eee; }
+    th { color:var(--muted); font-size:13px; }
+    .small { font-size:13px; color:var(--muted); }
+    .muted { color:var(--muted); font-size:13px; margin-top:6px; }
+    .fullwidth { grid-column: 1 / -1; }
+    .actions { display:flex; gap:8px; align-items:center; }
+    @media (max-width:800px){ .grid{ grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mentor–Mentee Allocation System — UI</h1>
+      <div class="small">Talks to <code>http://localhost:8080</code></div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Create Mentor</h3>
+        <form id="mentorForm">
+          <div>
+            <label for="mentorName">Name</label>
+            <input id="mentorName" type="text" required placeholder="e.g. Alice Mentor" />
+          </div>
+          <div>
+            <label for="mentorEmail">Email</label>
+            <input id="mentorEmail" type="email" required placeholder="alice@example.com" />
+          </div>
+          <div>
+            <label for="mentorCapacity">Max Mentees</label>
+            <input id="mentorCapacity" type="number" min="1" value="3" />
+          </div>
+          <div style="flex:1 1 100%; margin-top:8px;">
+            <button type="submit">Create Mentor</button>
+          </div>
+        </form>
+        <div id="mentorMsg" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h3>Create Mentee</h3>
+        <form id="menteeForm">
+          <div>
+            <label for="menteeName">Name</label>
+            <input id="menteeName" type="text" required placeholder="e.g. Charlie" />
+          </div>
+          <div>
+            <label for="menteeEmail">Email</label>
+            <input id="menteeEmail" type="email" required placeholder="charlie@example.com" />
+          </div>
+          <div style="flex:1 1 100%; margin-top:8px;">
+            <button type="submit">Create Mentee</button>
+          </div>
+        </form>
+        <div id="menteeMsg" class="muted"></div>
+      </div>
+
+      <div class="card fullwidth">
+        <h3>Mentors</h3>
+        <div class="actions">
+          <button id="refreshMentors">Refresh Mentors</button>
+        </div>
+        <table id="mentorsTable">
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Email</th><th>Capacity</th><th>Current</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card fullwidth">
+        <h3>Mentees</h3>
+        <div class="actions">
+          <button id="refreshMentees">Refresh Mentees</button>
+        </div>
+        <table id="menteesTable">
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Email</th><th>Allocation</th><th>Action</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="card fullwidth">
+        <h3>Allocations</h3>
+        <div class="actions">
+          <button id="refreshAlloc">Refresh Allocations</button>
+        </div>
+        <table id="allocTable">
+          <thead><tr><th>ID</th><th>Mentor</th><th>Mentee</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="margin-top:16px; color:var(--muted); font-size:13px;">
+      <strong>Note:</strong> If you see CORS errors, add `@CrossOrigin(origins="*")` to your controllers or configure a global CORS bean in Spring Boot.
+    </div>
+  </div>
+
+  <script>
+    // Base API URL (adjust if your backend runs elsewhere)
+    const API = 'http://localhost:8080/api';
+
+    // Helpers
+    function toJSON(res){ return res.ok ? res.json() : res.text().then(t=>{ throw new Error(t || res.statusText) }); }
+    function qs(sel){ return document.querySelector(sel); }
+
+    // Fetch & render mentors
+    async function fetchMentors(){
+      try {
+        const mentors = await fetch(API + '/mentors').then(toJSON);
+        const tbody = qs('#mentorsTable tbody');
+        tbody.innerHTML = '';
+        mentors.forEach(m => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${m.id}</td>
+                          <td>${m.name}</td>
+                          <td>${m.email || ''}</td>
+                          <td>${m.maxMentees || 0}</td>
+                          <td>${(m.allocations && m.allocations.length) || 0}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch(err) {
+        console.error(err);
+        alert('Failed to load mentors: ' + err.message);
+      }
+    }
+
+    // Fetch & render mentees
+    async function fetchMentees(){
+      try {
+        const mentees = await fetch(API + '/mentees').then(toJSON);
+        const tbody = qs('#menteesTable tbody');
+        tbody.innerHTML = '';
+        mentees.forEach(m => {
+          const alloc = m.allocation ? `Mentor ${m.allocation.mentor?.id || ''} (${m.allocation.mentor?.name || ''})` : '—';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${m.id}</td>
+                          <td>${m.name}</td>
+                          <td>${m.email || ''}</td>
+                          <td>${alloc}</td>
+                          <td>
+                            <button data-id="${m.id}" class="allocBtn" ${m.allocation ? 'disabled' : ''}>Allocate</button>
+                          </td>`;
+          tbody.appendChild(tr);
+        });
+
+        // attach allocate handlers
+        document.querySelectorAll('.allocBtn').forEach(btn => {
+          btn.addEventListener('click', () => allocateMentee(btn.dataset.id));
+        });
+
+      } catch(err) {
+        console.error(err);
+        alert('Failed to load mentees: ' + err.message);
+      }
+    }
+
+    // Fetch & render allocations
+    async function fetchAllocations(){
+      try {
+        const allocations = await fetch(API + '/allocations').then(toJSON);
+        const tbody = qs('#allocTable tbody');
+        tbody.innerHTML = '';
+        allocations.forEach(a => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${a.id}</td>
+                          <td>${a.mentor ? `${a.mentor.id} — ${a.mentor.name}` : '—'}</td>
+                          <td>${a.mentee ? `${a.mentee.id} — ${a.mentee.name}` : '—'}</td>`;
+          tbody.appendChild(tr);
+        });
+      } catch(err) {
+        console.error(err);
+        alert('Failed to load allocations: ' + err.message);
+      }
+    }
+
+    // Create mentor
+    qs('#mentorForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = qs('#mentorName').value.trim();
+      const email = qs('#mentorEmail').value.trim();
+      const max = parseInt(qs('#mentorCapacity').value || '3', 10);
+
+      try {
+        const payload = { name, email, maxMentees: max };
+        const created = await fetch(API + '/mentors', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(toJSON);
+        qs('#mentorMsg').textContent = `Created mentor ${created.id} — ${created.name}`;
+        qs('#mentorForm').reset();
+        fetchMentors();
+      } catch(err) {
+        console.error(err);
+        qs('#mentorMsg').textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // Create mentee
+    qs('#menteeForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = qs('#menteeName').value.trim();
+      const email = qs('#menteeEmail').value.trim();
+
+      try {
+        const payload = { name, email };
+        const created = await fetch(API + '/mentees', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(toJSON);
+        qs('#menteeMsg').textContent = `Created mentee ${created.id} — ${created.name}`;
+        qs('#menteeForm').reset();
+        fetchMentees();
+      } catch(err) {
+        console.error(err);
+        qs('#menteeMsg').textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // Allocate mentee
+    async function allocateMentee(menteeId){
+      if(!confirm('Allocate this mentee to the best available mentor?')) return;
+      try {
+        const res = await fetch(API + '/allocations/allocate/' + menteeId, { method: 'POST' });
+        if(!res.ok){
+          const text = await res.text();
+          throw new Error(text || res.statusText);
+        }
+        const allocation = await res.json();
+        alert('Allocation created: ID ' + allocation.id + '\\nMentor: ' + (allocation.mentor?.name || 'N/A'));
+        fetchMentees();
+        fetchMentors();
+        fetchAllocations();
+      } catch(err) {
+        console.error(err);
+        alert('Allocation failed: ' + err.message);
+      }
+    }
+
+    // Button handlers
+    qs('#refreshMentors').addEventListener('click', fetchMentors);
+    qs('#refreshMentees').addEventListener('click', fetchMentees);
+    qs('#refreshAlloc').addEventListener('click', fetchAllocations);
+
+    // Initial load
+    fetchMentors();
+    fetchMentees();
+    fetchAllocations();
+  </script>
+</body>
+</html>
