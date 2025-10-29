@@ -102,8 +102,4 @@ This project is MIT licensed. See [LICENSE](LICENSE) for details.
 
 ---
 
-⭐ **Star this repo if it helps!** Questions? Open an issue or DM @vishnupriyanpr on X/Twitter.
-
-![Demo GIF Placeholder](https://via.placeholder.com/800x400?text=Matching+in+Action) <!-- Replace with actual demo GIF -->
-
-This README is concise yet complete, with emojis for visual appeal, badges for professionalism, and clear sections. It encourages engagement (stars, contributions). If you provide the actual code/files, I can tailor the explanation and README further!
+⭐ **Star this repo if it helps!** Questions? Open an issue !
